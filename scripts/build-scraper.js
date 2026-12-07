@@ -139,6 +139,18 @@ function applyChannelMerge(src) {
     out = out.replace(emptyUrlRe, `$1${dayEventUrl}`);
     console.log('Wired day-page event_url from data-link');
   }
+  const calendarAnchor = 'const calendarEnd = getCalendarEndWita($el);';
+  const sportAnchor = 'sport: findSportForEvent($, $el),';
+  if (!out.includes(calendarAnchor) || !out.includes(sportAnchor)) {
+    throw new Error('No day-page anchors for grouped source cards');
+  }
+  out = out
+    .replace(calendarAnchor,
+      'const grouped = readGroupedEvent($el, eventText);\n' +
+      '    if (grouped) ({ home, away } = grouped);\n' +
+      '    // The grouped card has a calendar reminder, not a verified fixture end.\n' +
+      "    const calendarEnd = grouped ? { endTimeWita: '', endTanggalWita: '' } : getCalendarEndWita($el);")
+    .replace(sportAnchor, "sport: grouped?.sport || findSportForEvent($, $el),");
   return ensureExports(out);
 }
 

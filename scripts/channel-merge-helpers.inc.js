@@ -55,6 +55,10 @@ function mergeEventChannels($, $el, extraImgSelector) {
       if (t) fromImgs.push(t);
     });
   }
+  $el.find('.au-grouped-event .text-end span.schedule-station.stationImg').each((i, node) => {
+    const station = cleanChannelName($(node).text());
+    if (station) fromImgs.push(station);
+  });
   const scriptHtml = $el.find('script').first().html() || '';
   const fromDesc = extractDescriptionChannels(scriptHtml);
   return uniqueChannels([...fromImgs, ...fromDesc]);
@@ -129,4 +133,20 @@ function isEmptyGrandPrixSundayPreview(row) {
   const label = `${row.home || ''} ${row.title || ''}`;
   if (!/grand\s*prix\s*sunday/i.test(label)) return false;
   return !String(row.channels || '').trim();
+}
+
+function readGroupedEvent($el, eventText) {
+  if (!eventText.parent().hasClass('au-grouped-event')) return null;
+  const compact = (value) => String(value || '').replace(/\s+/g, ' ').trim();
+  const heading = compact(eventText.children('h6').first().text());
+  const titleParts = heading.split(' - ');
+  const reminderTitle = compact($el.find('.web-push-schedule-reminder').first().attr('data-event-title'));
+  const isFixture = titleParts.length === 2 && titleParts.every(Boolean) &&
+    titleParts.join(' vs ').toLowerCase() === reminderTitle.toLowerCase();
+  return {
+    home: isFixture ? titleParts[0] : heading,
+    away: isFixture ? titleParts[1] : '',
+    sport: compact($el.closest('.schedule-sport-block')
+      .children('.schedule-sport-heading').first().children('span').first().text()),
+  };
 }
