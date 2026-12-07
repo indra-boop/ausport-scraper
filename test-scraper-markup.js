@@ -43,6 +43,48 @@ const fixture = (name) => fs.readFileSync(
   assert.equal(rows[0].channels, 'Fox Sports 506 | Kayo Sports');
 }
 
+{
+  const grouped = (name, reminder) => `
+  <div class="schedule-sport-block">
+    <h3 class="schedule-sport-heading"><span>Cricket</span><span>Events · 1</span></h3>
+    <div class="panelLeague">
+      <div class="leagueTitle"><span class="align-middle">Test Series</span></div>
+      <div class="list-group-item d-flex gap-3 shadow-sm">
+        <div class="flex-shrink-0">
+          <button class="eventTime">1:20PM</button>
+          <script>const config = {endDate: "2026-12-09", endTime: "15:20"};</script>
+          <button class="web-push-schedule-reminder" data-event-title="${reminder}"></button>
+        </div>
+        <div class="au-grouped-event">
+          <div class="eventText openUrl" data-link="event/live-cricket-test-series-example/123">
+            <h6>${name}</h6>
+            <div class="schedule-event-meta"><div>Test Series</div></div>
+            <div class="fs-10"><i>1st Test, Day 1</i></div>
+          </div>
+          <div class="text-end">
+            <details><summary class="schedule-station">7mate</summary>
+              <span class="schedule-station stationImg">7Mate Sydney</span>
+              <span class="schedule-station stationImg">7Mate Sydney</span>
+              <span class="schedule-station stationImg">7Mate Melbourne</span>
+            </details>
+            <span class="schedule-station stationImg">Channel 7 Sydney</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+  const [row] = parseDayHtml(grouped('Home Side - Away Side', 'Home Side vs Away Side'), 'wed');
+  assert.equal(row.home, 'Home Side');
+  assert.equal(row.away, 'Away Side');
+  assert.equal(row.sport, 'Cricket');
+  assert.equal(row.channels, '7Mate Sydney | 7Mate Melbourne | Channel 7 Sydney');
+  assert.equal(row.end_time_wita, '');
+  assert.equal(row.end_tanggal_wita, '');
+  const [nonFixture] = parseDayHtml(grouped('Test Cricket - Day 1', 'Day 1'), 'wed');
+  assert.equal(nonFixture.home, 'Test Cricket - Day 1');
+  assert.equal(nonFixture.away, '');
+}
+
 console.log('test-scraper-markup.js: all assertions passed');
 
 const liveFilter = require('./scraper').isEligibleLiveGuideRow;
