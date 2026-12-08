@@ -6,3 +6,4 @@ scraper-chunks/
 mcp-batches/
 mcp-push-payloads/
 .push-scraper.json
+quality-report.json
