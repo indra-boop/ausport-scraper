@@ -22,7 +22,7 @@ function uniqueChannels(names) {
 function extractStationImgChannels($, $el) {
   const found = [];
   $el.find('img.stationImg').each((i, img) => {
-    const t = cleanChannelName($(img).attr('title') || $(img).attr('alt') || '');
+    const t = cleanChannelName($(img).attr('alt') || $(img).attr('title') || '');
     if (t) found.push(t);
   });
   return found;
@@ -30,7 +30,7 @@ function extractStationImgChannels($, $el) {
 
 function extractStationSpanChannels($, $el) {
   const found = [];
-  $el.find('span.schedule-station.stationImg').each((i, node) => {
+  $el.find('span.schedule-station').each((i, node) => {
     const n = $(node);
     const t = cleanChannelName(n.text() || n.attr('title') || n.attr('aria-label') || '');
     if (t) found.push(t);
@@ -57,22 +57,27 @@ function extractDescriptionChannels(scriptHtml) {
   );
 }
 
+/**
+ * Channel fallback order (2026-12-08):
+ *   1. span.schedule-station (text, title)   — current markup
+ *   2. img.stationImg (alt, title)           — legacy markup
+ *   3. calendar description "<br>A, B"       — verified source metadata
+ *   4. nothing -> the row is marked CHANNEL_UNKNOWN later (channel_status);
+ *      a channel is never guessed from the event name.
+ * Multiple channels are kept, de-duplicated, in that order.
+ */
 function mergeEventChannels($, $el, extraImgSelector) {
+  const fromSpans = extractStationSpanChannels($, $el);
   const fromImgs = extractStationImgChannels($, $el);
   if (extraImgSelector) {
     $el.find(extraImgSelector).each((i, img) => {
-      const t = cleanChannelName($(img).attr('title') || $(img).attr('alt') || '');
+      const t = cleanChannelName($(img).attr('alt') || $(img).attr('title') || '');
       if (t) fromImgs.push(t);
     });
   }
-  // 2026-12 markup: channel badges are <span class="schedule-station stationImg">
-  // (text or title), both inside and outside the old .au-grouped-event wrapper.
-  // The regional <summary class="schedule-station"> toggle does not carry
-  // the stationImg class and stays excluded.
-  fromImgs.push(...extractStationSpanChannels($, $el));
   const scriptHtml = $el.find('script').first().html() || '';
   const fromDesc = extractDescriptionChannels(scriptHtml);
-  return uniqueChannels([...fromImgs, ...fromDesc]);
+  return uniqueChannels([...fromSpans, ...fromImgs, ...fromDesc]);
 }
 
 function collapseRepeatedText(text) {
