@@ -108,9 +108,13 @@ const quiet = (fn) => {
   assert.equal(auck.time_aedt, '3:00PM');
   assert.equal(auck.time_wita, '12:00PM');
   assert.equal(auck.tanggal_wita, '12/12/26');
-  // calendar endTime 17:00 is Sydney wall-clock (AEDT, UTC+11) -> 14:00 WITA.
-  assert.equal(auck.end_time_wita, '2:00PM');
-  assert.equal(auck.end_tanggal_wita, '12/12/26');
+  // calendar endTime 17:00 is Sydney wall-clock (AEDT, UTC+11) -> 14:00 WITA,
+  // but it is the source's start+120min calendar default: an ESTIMATE, never
+  // published as the end time.
+  assert.equal(auck.end_time_wita, '');
+  assert.equal(auck.end_tanggal_wita, '');
+  assert.equal(auck.end_estimate_wita, '12/12/26 2:00PM');
+  assert.equal(auck.end_time_basis, 'SOURCE_CALENDAR_DEFAULT_120MIN');
 
   const fury = rows.find((r) => r.event_id === '1687067');
   assert.equal(fury.home, 'Tyson Fury');
@@ -118,7 +122,8 @@ const quiet = (fn) => {
   assert.equal(fury.sport, 'Boxing');
   assert.equal(fury.channels, 'Netflix');
   assert.equal(fury.time_wita, '8:00AM');
-  assert.equal(fury.end_time_wita, '10:00AM');
+  assert.equal(fury.end_time_wita, '');
+  assert.equal(fury.end_estimate_wita, '12/12/26 10:00AM');
   for (const r of rows) {
     assert.ok(r.channels, 'every real card has a channel');
     assert.notEqual(r.home, r.away);
@@ -134,7 +139,8 @@ const quiet = (fn) => {
   assert.equal(cairns.home, 'Cairns');
   assert.equal(cairns.away, 'Adelaide');
   assert.equal(cairns.channels, 'ESPN');
-  assert.equal(cairns.end_time_wita, '6:30PM');
+  assert.equal(cairns.end_time_wita, '');
+  assert.equal(cairns.end_estimate_wita, '09/12/26 6:30PM');
   const cricket = rows.find((r) => r.event_id === '1587783');
   assert.equal(cricket.sport, 'Cricket');
   assert.equal(cricket.away, 'New Zealand');
@@ -154,18 +160,39 @@ const quiet = (fn) => {
   const end = (script) => getCalendarEndWita(cheerio.load(
     `<div><div class="flex-shrink-0"><script>${script}</script></div></div>`
   )('div').first());
+  const pick = (r) => ({ endTimeWita: r.endTimeWita, endTanggalWita: r.endTanggalWita });
   const aedt = end('const c = {endDate: "2026-12-12", endTime: "17:00", timeZone: "Australia\\/Sydney"};');
-  assert.deepEqual(aedt, { endTimeWita: '2:00PM', endTanggalWita: '12/12/26' });
+  assert.deepEqual(pick(aedt), { endTimeWita: '2:00PM', endTanggalWita: '12/12/26' });
+  assert.equal(aedt.basis, 'SOURCE_CALENDAR');
   const aest = end('const c = {endDate: "2026-08-25", endTime: "23:30", timeZone: "Australia\\/Sydney"};');
-  assert.deepEqual(aest, { endTimeWita: '9:30PM', endTanggalWita: '25/08/26' });
-  // Crosses midnight in WITA: 23:30 AEDT = 20:30 WITA same day; 03:00 AEDT = 00:00 WITA.
-  assert.deepEqual(end('const c = {endDate: "2026-12-12", endTime: "03:00", timeZone: "Australia\\/Sydney"};'),
+  assert.deepEqual(pick(aest), { endTimeWita: '9:30PM', endTanggalWita: '25/08/26' });
+  // 03:00 AEDT = 00:00 WITA same date.
+  assert.deepEqual(pick(end('const c = {endDate: "2026-12-12", endTime: "03:00", timeZone: "Australia\\/Sydney"};')),
     { endTimeWita: '12:00AM', endTanggalWita: '12/12/26' });
   // No timeZone key -> assume the source zone (Sydney), not UTC.
   assert.equal(end('const c = {endDate: "2026-12-12", endTime: "17:00"};').endTimeWita, '2:00PM');
   // An explicit UTC zone is honoured.
   assert.equal(end('const c = {endDate: "2026-12-12", endTime: "17:00", timeZone: "UTC"};').endTimeWita, '1:00AM');
-  assert.deepEqual(end('const c = {};'), { endTimeWita: '', endTanggalWita: '' });
+  assert.deepEqual(pick(end('const c = {};')), { endTimeWita: '', endTanggalWita: '' });
+  // start + 120 min = source calendar default -> estimate only, no end time.
+  const dflt = end('const c = {startDate: "2026-12-12", startTime: "15:00", endDate: "2026-12-12", endTime: "17:00", timeZone: "Australia\\/Sydney"};');
+  assert.deepEqual(pick(dflt), { endTimeWita: '', endTanggalWita: '' });
+  assert.equal(dflt.estimateWita, '12/12/26 2:00PM');
+  assert.equal(dflt.basis, 'SOURCE_CALENDAR_DEFAULT_120MIN');
+  // Any other duration is a real source end.
+  const real = end('const c = {startDate: "2026-12-12", startTime: "15:00", endDate: "2026-12-12", endTime: "17:45", timeZone: "Australia\\/Sydney"};');
+  assert.equal(real.endTimeWita, '2:45PM');
+  assert.equal(real.estimateWita, '');
+  // DST boundaries (Australia/Sydney): AEDT ends Sun 5 Apr 2026 03:00 -> 02:00,
+  // AEST ends Sun 4 Oct 2026 02:00 -> 03:00.
+  assert.equal(end('const c = {endDate: "2026-04-04", endTime: "12:00"};').endTimeWita, '9:00AM');  // AEDT +11
+  assert.equal(end('const c = {endDate: "2026-04-05", endTime: "12:00"};').endTimeWita, '10:00AM'); // AEST +10
+  assert.equal(end('const c = {endDate: "2026-10-03", endTime: "12:00"};').endTimeWita, '10:00AM'); // AEST +10
+  assert.equal(end('const c = {endDate: "2026-10-04", endTime: "12:00"};').endTimeWita, '9:00AM');  // AEDT +11
+  // Sydney evening crosses into the previous WITA date? No: Sydney is ahead,
+  // so 02:00 AEDT on the 13th is 23:00 WITA on the 12th.
+  assert.deepEqual(pick(end('const c = {endDate: "2026-12-13", endTime: "02:00"};')),
+    { endTimeWita: '11:00PM', endTanggalWita: '12/12/26' });
 }
 
 console.log('test-scraper-markup.js: all assertions passed');
