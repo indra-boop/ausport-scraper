@@ -21,7 +21,11 @@ assert.equal(
 // Channel and end time from the same card must keep working.
 assert.equal(row.channels, 'beIN Sports Connect | beIN SPORTS 2');
 assert.equal(row.time_aedt, '5:45AM');
-assert.ok(row.end_time_wita, 'end_time_wita terisi dari kalender');
+// The calendar end is the source's 120-minute default: never published as a
+// real end time, only as a labelled estimate.
+assert.equal(row.end_time_wita, '');
+assert.ok(row.end_estimate_wita, 'estimate kept in its own field');
+assert.equal(row.end_time_basis, 'SOURCE_CALENDAR_DEFAULT_120MIN');
 
 // A card without data-link keeps an empty URL instead of a bare base URL.
 const noLink = parseDayHtml(html.replace(/data-link="[^"]*"/, ''), 'wed');

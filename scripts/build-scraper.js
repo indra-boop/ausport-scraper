@@ -139,23 +139,14 @@ function applyChannelMerge(src) {
     out = out.replace(emptyUrlRe, `$1${dayEventUrl}`);
     console.log('Wired day-page event_url from data-link');
   }
-  const calendarAnchor = 'const calendarEnd = getCalendarEndWita($el);';
-  const sportAnchor = 'sport: findSportForEvent($, $el),';
-  if (!out.includes(calendarAnchor) || !out.includes(sportAnchor)) {
-    throw new Error('No day-page anchors for grouped source cards');
-  }
-  out = out
-    .replace(calendarAnchor,
-      'const grouped = readGroupedEvent($el, eventText);\n' +
-      '    if (grouped) ({ home, away } = grouped);\n' +
-      '    // The grouped card has a calendar reminder, not a verified fixture end.\n' +
-      "    const calendarEnd = grouped ? { endTimeWita: '', endTanggalWita: '' } : getCalendarEndWita($el);")
-    .replace(sportAnchor, "sport: grouped?.sport || findSportForEvent($, $el),");
+  // Grouped-card, sport-heading, calendar-end and featured-block handling
+  // live in day-page.inc.js (applyDayPageFixes), which replaces parseDayHtml.
   return ensureExports(out);
 }
 
-function ensureExports(src) {
+function ensureExports(src, extra = []) {
   const needed = [
+    ...extra,
     'collapseRepeatedText',
     'isMarketingBlurb',
     'splitAusportTitlePipe',
@@ -200,6 +191,68 @@ function applySourceClockFix(src) {
     .replace(archive, 'const archiveRows = previousRows.map(restoreArchivedClock).filter(');
 }
 
-const fixed = applySourceClockFix(applyChannelMerge(loadBase()));
+/**
+ * Replace a top-level function (from its declaration to the closing brace at
+ * column 0) with `replacement` (may be empty). Throws when it is not found.
+ */
+function replaceFunction(src, name, replacement) {
+  const re = new RegExp('^(?:async\\s+)?function\\s+' + name + '\\s*\\(', 'm');
+  const m = re.exec(src);
+  if (!m) throw new Error(`replaceFunction: function ${name} not found`);
+  const end = src.indexOf('\n}\n', m.index);
+  if (end < 0) throw new Error(`replaceFunction: end of ${name} not found`);
+  return src.slice(0, m.index) + replacement + src.slice(end + 3);
+}
+
+function replaceOnce(src, from, to, label) {
+  if (!src.includes(from)) throw new Error(`Anchor not found: ${label}`);
+  return src.replace(from, () => to);
+}
+
+/**
+ * 2026-12 markup + safety patches (applied last):
+ *  - day-page.inc.js: new parseHotEvents (.hot-agenda-row), parseDayHtml
+ *    (sport heading, schedule-event-meta as league), getCalendarEndWita
+ *    (Sydney wall-clock -> WITA). The old pre-2026-12 featured parser is
+ *    kept as parseLegacyHotEvents (fallback when .hot-agenda-row is absent).
+ *  - main(): featured/listing reconciliation, empty-day counting on regular
+ *    rows only, blocking quality guards before CSV write / ingest.
+ */
+function applyDayPageFixes(src) {
+  const inc = fs.readFileSync(path.join(__dirname, 'day-page.inc.js'), 'utf8');
+  let out = src;
+
+  out = replaceOnce(out, 'function parseHotEvents($) {', 'function parseLegacyHotEvents($) {', 'legacy parseHotEvents');
+  out = out.replace('/** Parse endDate/endTime UTC dari konfigurasi tombol kalender sebuah kartu. */\n', '');
+  out = replaceFunction(out, 'getCalendarEndWita', '');
+  out = replaceFunction(out, 'parseDayHtml', inc.trimEnd() + '\n');
+
+  // main(): per-date publication guard + LKG + run gates (scripts/main.inc.js).
+  const mainInc = fs.readFileSync(path.join(__dirname, 'main.inc.js'), 'utf8');
+  out = replaceFunction(out, 'main', mainInc.trimEnd() + '\n');
+
+  // CSV schema: new columns are APPENDED (backward compatible; the aggregator
+  // adapter reads named fields only and ignores unknown ones).
+  out = replaceOnce(out,
+    "  'channels', 'event_url'\n];",
+    "  'channels', 'event_url',\n" +
+    "  'source_status', 'last_verified_at', 'channel_status', 'verification_status',\n" +
+    "  'start_at_utc', 'end_at_utc', 'end_estimate_wita', 'end_time_basis', 'source_timezone'\n];",
+    'CSV_COLUMNS');
+
+  out = replaceOnce(out,
+    "    overrideBaselineGuard: /^(1|true|yes)$/i.test(process.env.OVERRIDE_BASELINE_GUARD || ''),",
+    "    overrideBaselineGuard: /^(1|true|yes)$/i.test(process.env.OVERRIDE_BASELINE_GUARD || ''),\n" +
+    "    // Same idea for the markup-regression guards (channel fill, row drop, empty day).\n" +
+    "    overrideQualityGuard: /^(1|true|yes)$/i.test(process.env.OVERRIDE_QUALITY_GUARD || ''),",
+    'readConfig override');
+
+  return ensureExports(out, [
+    'parseHotEvents', 'parseLegacyHotEvents', 'reconcileFeaturedRows', 'readEventTeams',
+    'eventIdFromUrl', 'zoneLocalToUtc', 'getCalendarEndWita',
+  ]);
+}
+
+const fixed = applyDayPageFixes(applySourceClockFix(applyChannelMerge(loadBase())));
 fs.writeFileSync(OUT, fixed);
 console.log(`Wrote ${OUT} (${fixed.length} bytes)`);

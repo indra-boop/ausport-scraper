@@ -1,0 +1,28 @@
+{
+  "_doc": "Reviewed reference times used by publication-guard.applyReferenceChecks. A scraped row of the same sport + participants that differs from the reference is published with verification_status=TIME_DIFFERS_FROM_REFERENCE (<= conflict_minutes) or quarantined (> conflict_minutes). Entries expire after valid_until. Times are WITA (Asia/Makassar, UTC+8). Add only times confirmed by an official promoter/broadcaster and say where they come from.",
+  "references": [
+    {
+      "id": "lara-tszyu-2026-12",
+      "sport": "Boxing",
+      "participants": ["Erislandy Lara", "Tim Tszyu"],
+      "reference_kind": "event_start",
+      "reference_start_wita": "2026-12-13T10:00",
+      "conflict_minutes": 360,
+      "valid_until": "2026-12-14",
+      "source": "JERCO mitigation plan 2026-12-08 (audit report); NOT yet confirmed by the promoter",
+      "verification_status": "UNVERIFIED_REFERENCE"
+    },
+    {
+      "id": "fury-joshua-2026-12",
+      "sport": "Boxing",
+      "participants": ["Tyson Fury", "Anthony Joshua"],
+      "reference_kind": "main_card_start",
+      "reference_start_wita": "2026-12-12T07:00",
+      "main_event_estimated_wita": "2026-12-12T09:30",
+      "conflict_minutes": 360,
+      "valid_until": "2026-12-13",
+      "source": "JERCO mitigation plan 2026-12-08 (audit report); NOT yet confirmed by the promoter",
+      "verification_status": "UNVERIFIED_REFERENCE"
+    }
+  ]
+}

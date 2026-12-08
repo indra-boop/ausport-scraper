@@ -1,0 +1,184 @@
+{
+  "runs": [
+    {
+      "at": "2026-11-03T04:31:55.703Z",
+      "scrapedRows": 351,
+      "publishedRows": 353,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-04T03:52:09.983Z",
+      "scrapedRows": 399,
+      "publishedRows": 414,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-05T04:11:09.246Z",
+      "scrapedRows": 389,
+      "publishedRows": 423,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-09T03:38:18.384Z",
+      "scrapedRows": 267,
+      "publishedRows": 241,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-10T05:10:21.960Z",
+      "scrapedRows": 299,
+      "publishedRows": 306,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-11T03:43:06.025Z",
+      "scrapedRows": 340,
+      "publishedRows": 340,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-12T04:51:46.701Z",
+      "scrapedRows": 350,
+      "publishedRows": 353,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-13T04:02:02.757Z",
+      "scrapedRows": 369,
+      "publishedRows": 380,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-14T04:00:06.962Z",
+      "scrapedRows": 373,
+      "publishedRows": 404,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-15T03:45:49.107Z",
+      "scrapedRows": 380,
+      "publishedRows": 429,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-16T03:46:26.607Z",
+      "scrapedRows": 303,
+      "publishedRows": 300,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-17T05:41:05.674Z",
+      "scrapedRows": 349,
+      "publishedRows": 379,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-19T04:59:10.600Z",
+      "scrapedRows": 338,
+      "publishedRows": 414,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-20T04:50:50.138Z",
+      "scrapedRows": 343,
+      "publishedRows": 423,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-21T04:44:52.263Z",
+      "scrapedRows": 365,
+      "publishedRows": 454,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-22T03:59:34.857Z",
+      "scrapedRows": 312,
+      "publishedRows": 457,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-24T07:33:26.710Z",
+      "scrapedRows": 294,
+      "publishedRows": 257,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-25T06:01:46.470Z",
+      "scrapedRows": 315,
+      "publishedRows": 333,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-26T05:55:26.159Z",
+      "scrapedRows": 331,
+      "publishedRows": 363,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-27T05:49:11.619Z",
+      "scrapedRows": 384,
+      "publishedRows": 411,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-28T05:28:47.290Z",
+      "scrapedRows": 366,
+      "publishedRows": 409,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-29T04:34:02.837Z",
+      "scrapedRows": 295,
+      "publishedRows": 427,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-11-30T05:03:37.638Z",
+      "scrapedRows": 275,
+      "publishedRows": 256,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-12-01T12:58:49.614Z",
+      "scrapedRows": 298,
+      "publishedRows": 325,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-12-02T19:07:25.437Z",
+      "scrapedRows": 272,
+      "publishedRows": 325,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-12-03T22:46:35.752Z",
+      "scrapedRows": 301,
+      "publishedRows": 362,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-12-04T12:00:07.644Z",
+      "scrapedRows": 290,
+      "publishedRows": 366,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-12-05T05:09:40.088Z",
+      "scrapedRows": 296,
+      "publishedRows": 367,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-12-06T04:49:26.851Z",
+      "scrapedRows": 291,
+      "publishedRows": 373,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-12-07T05:08:45.536Z",
+      "scrapedRows": 240,
+      "publishedRows": 224,
+      "failedDays": 0
+    }
+  ]
+}

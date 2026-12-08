@@ -12,15 +12,23 @@ on:
           diverifikasi manual.
         type: boolean
         default: false
+      override_quality_guard:
+        description: >-
+          Lewati gate kualitas BLOCK (channel coverage < 95%, duplikat identik,
+          timestamp invalid, > separuh tanggal gagal). Tanggal gagal tetap
+          memakai snapshot terakhir (LKG). Pakai hanya setelah sumber
+          diperiksa manual.
+        type: boolean
+        default: false
   pull_request:
     paths:
       - "scraper.js"
-      - "test-guard.js"
-      - "test-freshness.js"
+      - "publication-guard.js"
       - "qc-rules.js"
-      - "test-qc-rules.js"
+      - "test-*.js"
       - "scripts/**"
-      - "test-scraper-markup.js"
+      - "reference/**"
+      - "test-support/**"
       - "test-fixtures/**"
       - ".github/workflows/scrape.yml"
       - "package.json"
@@ -74,6 +82,7 @@ jobs:
       BASELINE_MIN_RATIO: "0.4"
       BASELINE_WINDOW: "7"
       OVERRIDE_BASELINE_GUARD: ${{ inputs.override_baseline_guard && '1' || '' }}
+      OVERRIDE_QUALITY_GUARD: ${{ inputs.override_quality_guard && '1' || '' }}
 
     steps:
       - name: Checkout main
@@ -131,9 +140,36 @@ jobs:
           git commit -m "chore: sync sports schedule"
           git push
 
+      # Stays non-blocking: it runs AFTER the commit/ingest and measures the
+      # whole results.csv, which still carries archived rows from earlier
+      # (broken) runs, so a blocking step would turn healthy runs red. The
+      # blocking channel/row/empty-day guards run inside scraper.js, before
+      # the CSV write, the commit and the ingest.
       - name: QC gate — empty channels (non-blocking)
         continue-on-error: true
         run: node scripts/qc-channels.js results.csv
+
+      # Per-date Last Known Good: a failed/empty date keeps its previous rows
+      # (source_status SOURCE_EMPTY/FETCH_FAILED/...), the other dates still
+      # publish. Such a run is DEGRADED and must be visible: fail the job so
+      # the failure issue below opens (data was already published safely).
+      - name: Quality report — fail visibly when degraded
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f quality-report.json ]; then
+            echo "::error title=Ausport quality report missing::scraper.js wrote no quality-report.json" >&2
+            exit 1
+          fi
+          status="$(jq -r '.status' quality-report.json)"
+          echo "Quality status: ${status}"
+          jq -r '.gates[] | "gate \(.gate): \(.status) \(.value)"' quality-report.json
+          jq -r '.dates[] | select(.lkg) | "LKG \(.day) \(.date): \(.status) \(.reason)"' quality-report.json
+          if [ "$status" != "OK" ]; then
+            echo "::error title=Ausport sync ${status}::lihat Job Summary (tanggal LKG / gate WARN / review referensi)" >&2
+            exit 1
+          fi
 
       - name: Guard baseline freshness
         shell: bash
@@ -165,7 +201,7 @@ jobs:
             const body =
               `Run gagal pada ${new Date().toISOString()}.\n\n` +
               `Log: ${runUrl}\n\n` +
-              `Cek baris \`Row guard:\`, \`Baseline age:\`, dan \`FATAL:\` di log. ` +
+              `Cek Job Summary (quality report: tanggal LKG, gate WARN/BLOCK), baris \`Row guard:\`, \`Baseline age:\`, dan \`FATAL:\` di log. ` +
               `Jangan set OVERRIDE_BASELINE_GUARD sebelum penyebabnya jelas.`;
             const { data: open } = await github.rest.issues.listForRepo({
               ...context.repo, state: 'open', labels: 'sync-failure'

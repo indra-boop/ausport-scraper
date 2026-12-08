@@ -78,3 +78,27 @@ assert.deepEqual(uniqueChannels(['Fox League', 'fox league', 'Channel 9 Sydney']
 ]);
 
 console.log('test-channels.js: all assertions passed');
+
+// 2026-12 markup: channel badges are span.schedule-station.stationImg (text,
+// or title as a fallback), also OUTSIDE .au-grouped-event; the regional
+// <summary class="schedule-station"> toggle is not a channel.
+{
+  const cheerio = require('cheerio');
+  const { mergeEventChannels } = require('./scraper');
+  const $ = cheerio.load(`
+    <div class="card">
+      <div class="text-end">
+        <span class="schedule-station stationImg">Paramount Australia</span>
+        <span class="schedule-station stationImg" title="Live on Netflix"></span>
+        <span class="schedule-station stationImg">Paramount Australia</span>
+        <details><summary class="schedule-station">7mate</summary></details>
+      </div>
+    </div>`);
+  assert.deepEqual(mergeEventChannels($, $('.card')), ['Paramount Australia', 'Netflix']);
+}
+
+{
+  const rows = parseDayHtml(fixture('day-sat-2026-12.html'), 'sat');
+  assert.deepEqual(rows.map((r) => r.channels), ['Paramount Australia', 'Netflix']);
+}
+console.log('test-channels.js: 2026-12 channel badge assertions passed');

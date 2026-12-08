@@ -22,7 +22,17 @@ function uniqueChannels(names) {
 function extractStationImgChannels($, $el) {
   const found = [];
   $el.find('img.stationImg').each((i, img) => {
-    const t = cleanChannelName($(img).attr('title') || $(img).attr('alt') || '');
+    const t = cleanChannelName($(img).attr('alt') || $(img).attr('title') || '');
+    if (t) found.push(t);
+  });
+  return found;
+}
+
+function extractStationSpanChannels($, $el) {
+  const found = [];
+  $el.find('span.schedule-station').each((i, node) => {
+    const n = $(node);
+    const t = cleanChannelName(n.text() || n.attr('title') || n.attr('aria-label') || '');
     if (t) found.push(t);
   });
   return found;
@@ -47,21 +57,27 @@ function extractDescriptionChannels(scriptHtml) {
   );
 }
 
+/**
+ * Channel fallback order (2026-12-08):
+ *   1. span.schedule-station (text, title)   — current markup
+ *   2. img.stationImg (alt, title)           — legacy markup
+ *   3. calendar description "<br>A, B"       — verified source metadata
+ *   4. nothing -> the row is marked CHANNEL_UNKNOWN later (channel_status);
+ *      a channel is never guessed from the event name.
+ * Multiple channels are kept, de-duplicated, in that order.
+ */
 function mergeEventChannels($, $el, extraImgSelector) {
+  const fromSpans = extractStationSpanChannels($, $el);
   const fromImgs = extractStationImgChannels($, $el);
   if (extraImgSelector) {
     $el.find(extraImgSelector).each((i, img) => {
-      const t = cleanChannelName($(img).attr('title') || $(img).attr('alt') || '');
+      const t = cleanChannelName($(img).attr('alt') || $(img).attr('title') || '');
       if (t) fromImgs.push(t);
     });
   }
-  $el.find('.au-grouped-event .text-end span.schedule-station.stationImg').each((i, node) => {
-    const station = cleanChannelName($(node).text());
-    if (station) fromImgs.push(station);
-  });
   const scriptHtml = $el.find('script').first().html() || '';
   const fromDesc = extractDescriptionChannels(scriptHtml);
-  return uniqueChannels([...fromImgs, ...fromDesc]);
+  return uniqueChannels([...fromSpans, ...fromImgs, ...fromDesc]);
 }
 
 function collapseRepeatedText(text) {
@@ -133,20 +149,4 @@ function isEmptyGrandPrixSundayPreview(row) {
   const label = `${row.home || ''} ${row.title || ''}`;
   if (!/grand\s*prix\s*sunday/i.test(label)) return false;
   return !String(row.channels || '').trim();
-}
-
-function readGroupedEvent($el, eventText) {
-  if (!eventText.parent().hasClass('au-grouped-event')) return null;
-  const compact = (value) => String(value || '').replace(/\s+/g, ' ').trim();
-  const heading = compact(eventText.children('h6').first().text());
-  const titleParts = heading.split(' - ');
-  const reminderTitle = compact($el.find('.web-push-schedule-reminder').first().attr('data-event-title'));
-  const isFixture = titleParts.length === 2 && titleParts.every(Boolean) &&
-    titleParts.join(' vs ').toLowerCase() === reminderTitle.toLowerCase();
-  return {
-    home: isFixture ? titleParts[0] : heading,
-    away: isFixture ? titleParts[1] : '',
-    sport: compact($el.closest('.schedule-sport-block')
-      .children('.schedule-sport-heading').first().children('span').first().text()),
-  };
 }
