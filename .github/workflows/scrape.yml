@@ -12,6 +12,13 @@ on:
           diverifikasi manual.
         type: boolean
         default: false
+      override_quality_guard:
+        description: >-
+          Lewati guard kualitas pra-publish (channel fill < 50%, baris turun
+          > 30%, halaman hari kosong). Pakai hanya setelah sumber diperiksa
+          manual dan memang benar-benar berubah.
+        type: boolean
+        default: false
   pull_request:
     paths:
       - "scraper.js"
@@ -74,6 +81,7 @@ jobs:
       BASELINE_MIN_RATIO: "0.4"
       BASELINE_WINDOW: "7"
       OVERRIDE_BASELINE_GUARD: ${{ inputs.override_baseline_guard && '1' || '' }}
+      OVERRIDE_QUALITY_GUARD: ${{ inputs.override_quality_guard && '1' || '' }}
 
     steps:
       - name: Checkout main
@@ -131,6 +139,11 @@ jobs:
           git commit -m "chore: sync sports schedule"
           git push
 
+      # Stays non-blocking: it runs AFTER the commit/ingest and measures the
+      # whole results.csv, which still carries archived rows from earlier
+      # (broken) runs, so a blocking step would turn healthy runs red. The
+      # blocking channel/row/empty-day guards run inside scraper.js, before
+      # the CSV write, the commit and the ingest.
       - name: QC gate — empty channels (non-blocking)
         continue-on-error: true
         run: node scripts/qc-channels.js results.csv
