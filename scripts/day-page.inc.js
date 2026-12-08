@@ -81,9 +81,14 @@ function formatClock12(p) {
  * End time from the calendar button config of a card. The script carries
  * wall-clock values in `timeZone` (Australia/Sydney on ausportguide.com), so
  * convert through the zone (AEDT/AEST aware) instead of treating them as UTC.
+ *
+ * ausportguide fills endTime with startTime + 120 min when it has no real end
+ * (196/196 cards on 2026-12-08). That is a calendar default, not a source end
+ * time: it is returned as an ESTIMATE (separate field) and endTimeWita stays
+ * empty. Never fabricate an end time.
  */
 function getCalendarEndWita($event) {
-  const none = { endTimeWita: '', endTanggalWita: '' };
+  const none = { endTimeWita: '', endTanggalWita: '', estimateWita: '', basis: '' };
   const script = $event.find('.flex-shrink-0 script').first().html() || '';
   const dateMatch = script.match(/\bendDate\s*:\s*["'](\d{4}-\d{2}-\d{2})["']/);
   const timeMatch = script.match(/\bendTime\s*:\s*["'](\d{1,2}:\d{2})["']/);
@@ -96,12 +101,25 @@ function getCalendarEndWita($event) {
   const utc = zoneLocalToUtc(zone, y, m - 1, d, hh, mm);
   if (!Number.isFinite(utc)) return none;
 
+  let startUtc = null;
+  const sd = script.match(/\bstartDate\s*:\s*["'](\d{4}-\d{2}-\d{2})["']/);
+  const st = script.match(/\bstartTime\s*:\s*["'](\d{1,2}:\d{2})["']/);
+  if (sd && st) {
+    const [sy, sm, sdd] = sd[1].split('-').map(Number);
+    const [sh, smin] = st[1].split(':').map(Number);
+    startUtc = zoneLocalToUtc(zone, sy, sm - 1, sdd, sh, smin);
+  }
+
   const w = partsInTz(utc, TARGET_TZ);
-  return {
-    endTimeWita: formatClock12(w),
-    endTanggalWita: fmtTanggal(new Date(Date.UTC(w.year, w.monthIdx, w.day)))
-  };
+  const endTimeWita = formatClock12(w);
+  const endTanggalWita = fmtTanggal(new Date(Date.UTC(w.year, w.monthIdx, w.day)));
+  if (Number.isFinite(startUtc) && utc - startUtc === CALENDAR_DEFAULT_DURATION_MS) {
+    return { endTimeWita: '', endTanggalWita: '', estimateWita: `${endTanggalWita} ${endTimeWita}`, basis: 'SOURCE_CALENDAR_DEFAULT_120MIN' };
+  }
+  return { endTimeWita, endTanggalWita, estimateWita: '', basis: 'SOURCE_CALENDAR' };
 }
+
+const CALENDAR_DEFAULT_DURATION_MS = 120 * 60000;
 
 /**
  * Featured block ("Hot events"): one row per .hot-agenda-row, deduped within
@@ -177,6 +195,8 @@ function parseHotEvents($) {
       tanggal_wita: fmtTanggal(witaDate),
       end_time_wita: '',
       end_tanggal_wita: '',
+      end_estimate_wita: '',
+      end_time_basis: 'NONE',
       sport,
       competition: league || 'Hot Events',
       home: isFixture ? parts[0] : name,
@@ -285,7 +305,9 @@ function parseDayHtml(html, pathSuffix) {
     const witaDate = getWitaDateFromBase(dateInfo.baseDate, timeSource);
     const grouped = eventText.parent().hasClass('au-grouped-event');
     // The grouped card has a calendar reminder, not a verified fixture end.
-    const calendarEnd = grouped ? { endTimeWita: '', endTanggalWita: '' } : getCalendarEndWita($el);
+    const calendarEnd = grouped
+      ? { endTimeWita: '', endTanggalWita: '', estimateWita: '', basis: '' }
+      : getCalendarEndWita($el);
     const competition = readCompetitionFromMeta(eventText) || currentCompetition;
     const eventPath = ($el.find('.openUrl').first().attr('data-link') || '').trim();
     const eventId = compactText($el.find('.web-push-schedule-reminder').first().attr('data-event-id')) ||
@@ -301,6 +323,8 @@ function parseDayHtml(html, pathSuffix) {
       tanggal_wita: witaDate.tanggalWita,
       end_time_wita: calendarEnd.endTimeWita,
       end_tanggal_wita: calendarEnd.endTanggalWita,
+      end_estimate_wita: calendarEnd.estimateWita,
+      end_time_basis: calendarEnd.basis || 'NONE',
       sport: readSportFromBlock($el) || findSportForEvent($, $el),
       competition,
       home,
@@ -322,6 +346,41 @@ function parseDayHtml(html, pathSuffix) {
   if (filtered.length !== rows.length) {
     console.log('  Dropped ' + (rows.length - filtered.length) + ' empty Grand Prix Sunday preview row(s)');
   }
+  filtered.meta = detectDayPageMeta($, filtered, dateInfo);
+  if (filtered.meta.drift.length) {
+    console.warn(`  SCHEMA_DRIFT_DETECTED ${pathSuffix}: ${filtered.meta.drift.join('; ')}`);
+  }
   console.log(`  Rows for ${pathSuffix}: ${filtered.length}`);
   return filtered;
+}
+
+/**
+ * Page-level facts for the per-date publication guard: page date, whether the
+ * source explicitly says "no events", and SCHEMA_DRIFT_DETECTED reasons when
+ * a primary selector is missing or yields nothing it should.
+ */
+function detectDayPageMeta($, rows, dateInfo) {
+  const drift = [];
+  const regular = rows.filter((r) => r.day !== 'hot');
+  const hot = rows.filter((r) => r.day === 'hot');
+  if (!$('h2.dayInfo').length) drift.push('missing h2.dayInfo');
+  const container = $('#schedule-events, .sportEvents');
+  if (!container.length) drift.push('missing #schedule-events');
+  const cards = $('div.list-group-item.d-flex.gap-3.shadow-sm');
+  if (cards.length && !regular.length) drift.push(`${cards.length} event card(s) but 0 parsed (.eventTime missing?)`);
+  if (regular.length >= 5 && !regular.some((r) => r.channels)) drift.push('no channel selector matched any card');
+  const agendaRows = $('.hotEvents .panel-body-desktop .hot-agenda-row').length;
+  if (agendaRows && hot.length < agendaRows) drift.push(`featured rows parsed ${hot.length}/${agendaRows}`);
+  if ($('.hotEvents').length && !agendaRows && !$('.hotEvents .panel-body-desktop .list-group-item').length) {
+    drift.push('featured block markup unknown');
+  }
+  const empty = /no live events/i.test(container.find('.alert').text());
+  return {
+    date: dateInfo.tanggalFormatted,
+    empty,
+    drift,
+    cards: cards.length,
+    featuredRows: agendaRows,
+    featuredParsed: hot.length,
+  };
 }

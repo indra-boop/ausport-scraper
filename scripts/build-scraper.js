@@ -227,55 +227,18 @@ function applyDayPageFixes(src) {
   out = replaceFunction(out, 'getCalendarEndWita', '');
   out = replaceFunction(out, 'parseDayHtml', inc.trimEnd() + '\n');
 
-  // A day page whose only rows are featured ones is still an empty day.
-  out = replaceOnce(out,
-    'if (dayRows.length < cfg.minimumRowsPerDay) {',
-    "const regularCount = dayRows.filter((r) => r.day !== 'hot').length;\n      if (regularCount < cfg.minimumRowsPerDay) {",
-    'minimumRowsPerDay check');
-  out = replaceOnce(out,
-    'Day ${day} returned ${dayRows.length} row(s), below ',
-    'Day ${day} returned ${regularCount} regular row(s), below ',
-    'minimumRowsPerDay message');
+  // main(): per-date publication guard + LKG + run gates (scripts/main.inc.js).
+  const mainInc = fs.readFileSync(path.join(__dirname, 'main.inc.js'), 'utf8');
+  out = replaceFunction(out, 'main', mainInc.trimEnd() + '\n');
 
-  // Featured rows: dedupe across the 7 day pages and against the listings.
+  // CSV schema: new columns are APPENDED (backward compatible; the aggregator
+  // adapter reads named fields only and ignores unknown ones).
   out = replaceOnce(out,
-    '  const before = allRows.length;\n  allRows = dedupeRows(allRows);',
-    '  const featured = reconcileFeaturedRows(allRows);\n' +
-    '  console.log(`Featured events: ${featured.merged} merged into listings, ${featured.kept} featured-only kept`);\n' +
-    '  for (const c of featured.conflicts) console.warn(`  Featured/listing time mismatch: ${c}`);\n' +
-    '  allRows = featured.rows;\n' +
-    '  const before = allRows.length;\n  allRows = dedupeRows(allRows);',
-    'dedupe anchor');
-
-  // Blocking quality guards: before the CSV write, the commit and the ingest.
-  out = replaceOnce(out,
-    '  fs.writeFileSync(csvPath, toCsv(allRows));',
-    '  const { evaluateQualityGuards } = require(\'./qc-rules\');\n' +
-    '  const quality = evaluateQualityGuards({\n' +
-    '    previousRows,\n' +
-    '    scrapedRows: eligibleRows,\n' +
-    '    finalCount: allRows.length,\n' +
-    '    days: DAY_ORDER,\n' +
-    '    sourceToday: todayInSourceTz(),\n' +
-    '    targetToday: currentTargetDate()\n' +
-    '  });\n' +
-    '  console.log(\n' +
-    '    `Quality guard: channel fill ${quality.channelFill.filled}/${quality.channelFill.total}, ` +\n' +
-    '    `rows ${allRows.length} vs previous ${previousRows.length}, ` +\n' +
-    '    `empty day(s) ${quality.emptyDays.map((d) => d.day).join(\',\') || \'none\'} -> ${quality.trip ? \'TRIPPED\' : \'ok\'}`\n' +
-    '  );\n' +
-    '  if (quality.trip) {\n' +
-    '    if (cfg.overrideQualityGuard) {\n' +
-    '      console.warn(`OVERRIDE_QUALITY_GUARD set — proceeding despite: ${quality.reasons.join(\'; \')}`);\n' +
-    '    } else {\n' +
-    '      throw new Error(`Safety guard blocked production sync: ${quality.reasons.join(\'; \')}. ` +\n' +
-    '        \'results.csv and the dashboard were NOT updated.\');\n' +
-    '    }\n' +
-    '  }\n' +
-    '  // event_id is an internal join key only; keep it out of CSV and ingest.\n' +
-    '  allRows = allRows.map(({ event_id, ...row }) => row);\n\n' +
-    '  fs.writeFileSync(csvPath, toCsv(allRows));',
-    'csv write anchor');
+    "  'channels', 'event_url'\n];",
+    "  'channels', 'event_url',\n" +
+    "  'source_status', 'last_verified_at', 'channel_status', 'verification_status',\n" +
+    "  'start_at_utc', 'end_at_utc', 'end_estimate_wita', 'end_time_basis', 'source_timezone'\n];",
+    'CSV_COLUMNS');
 
   out = replaceOnce(out,
     "    overrideBaselineGuard: /^(1|true|yes)$/i.test(process.env.OVERRIDE_BASELINE_GUARD || ''),",
