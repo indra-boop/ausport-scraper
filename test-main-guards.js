@@ -201,6 +201,32 @@ const base = run(scenario());
   assert.deepEqual(second.posts[0].body, first.posts[0].body);
 }
 
+// All seven pages exhaust their 5xx retries. If the cooldown probe succeeds,
+// retry the remaining pages and publish exactly the ordinary guarded result.
+{
+  const fail = Object.fromEntries(DAYS.map((day) => [day, [500, 500, 500]]));
+  const recovered = run(scenario(), { fail });
+  assert.equal(recovered.status, 0, recovered.out);
+  assert.deepEqual(recovered.posts, base.posts);
+  assert.equal(recovered.csv, base.csv);
+}
+
+// If the source stays down, only the probe day is retried. Even both operator
+// overrides together cannot publish zero fresh rows or advance the baseline.
+{
+  const scn = scenario();
+  const baselinePath = path.join(scn.dir, 'baseline.json');
+  const originalBaseline = read(baselinePath);
+  const fail = Object.fromEntries(DAYS.map((day) => [day, 500]));
+  const outage = run(scn, { fail, env: { OVERRIDE_QUALITY_GUARD: '1', OVERRIDE_BASELINE_GUARD: '1' } });
+  assert.notEqual(outage.status, 0, outage.out);
+  assert.equal((outage.out.match(/Scraping: /g) || []).length, DAYS.length + 1);
+  assert.equal(outage.report.status, 'BLOCKED');
+  assert.equal(outage.posts.length, 0);
+  assert.equal(outage.csv, PREVIOUS_CSV);
+  assert.equal(read(baselinePath), originalBaseline);
+}
+
 // exact fresh counts
 {
   const freshRegular = base.rows.filter((x) => x.source_status === 'FRESH' && x.day !== 'hot');

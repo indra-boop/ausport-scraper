@@ -17,7 +17,11 @@ global.setTimeout = (fn, ms, ...args) => realSetTimeout(fn, ms > 50 ? 0 : ms, ..
 
 axios.get = async (url) => {
   const key = String(url).replace(/\/+$/, '').split('/').pop();
-  if (failures[key] === 'timeout') {
+  const failure = Array.isArray(failures[key]) ? failures[key].shift() : failures[key];
+  if (failure === 500) {
+    throw Object.assign(new Error('Internal Server Error'), { response: { status: 500 } });
+  }
+  if (failure === 'timeout') {
     throw Object.assign(new Error('timeout of 30000ms exceeded'), { code: 'ECONNABORTED' });
   }
   if (!pages[key]) throw new Error(`E2E: no page mapped for ${key}`);

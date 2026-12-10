@@ -1,3 +1,15 @@
+async function collectDay(day) {
+  const expectedDate = fmtTanggal(fallbackDateForDay(day));
+  try {
+    const rows = await scrapeDay(day);
+    const meta = rows.meta || { date: expectedDate, drift: [], empty: false };
+    return { day, date: meta.date || expectedDate, rows, error: null, drift: meta.drift || [], empty: !!meta.empty, meta };
+  } catch (error) {
+    console.error(`Day ${day} failed:`, error.message);
+    return { day, date: expectedDate, rows: [], error: classifyHttpError(error), drift: [], empty: false };
+  }
+}
+
 async function main() {
   const cfg = readConfig();
   const guard = require('./publication-guard');
@@ -20,15 +32,16 @@ async function main() {
 
   // 1) Scrape every day page independently. A failing page never aborts the run.
   const pages = [];
-  for (const day of DAY_ORDER) {
-    const expectedDate = fmtTanggal(fallbackDateForDay(day));
-    try {
-      const dayRows = await scrapeDay(day);
-      const meta = dayRows.meta || { date: expectedDate, drift: [], empty: false };
-      pages.push({ day, date: meta.date || expectedDate, rows: dayRows, error: null, drift: meta.drift || [], empty: !!meta.empty, meta });
-    } catch (e) {
-      console.error(`Day ${day} failed:`, e.message);
-      pages.push({ day, date: expectedDate, rows: [], error: classifyHttpError(e), drift: [], empty: false });
+  for (const day of DAY_ORDER) pages.push(await collectDay(day));
+
+  // A short outage can cover all seven pages and exhaust their individual retries.
+  // Probe one page after a cooldown before sending another week's requests.
+  if (pages.every((page) => page.error === 'upstream-server-error')) {
+    console.warn('Ausport returned server errors for all days; retrying one page in 120 seconds.');
+    await sleep(120_000);
+    pages[0] = await collectDay(DAY_ORDER[0]);
+    if (!pages[0].error) {
+      for (let i = 1; i < DAY_ORDER.length; i++) pages[i] = await collectDay(DAY_ORDER[i]);
     }
   }
 
@@ -156,7 +169,7 @@ async function main() {
     const baselineOnly = blockers.every((g) => g.gate === 'baseline_row_guard');
     if (baselineOnly && cfg.overrideBaselineGuard && verdict.scrapedRows >= cfg.minimumRows) {
       console.warn(`OVERRIDE_BASELINE_GUARD set — proceeding despite: ${why}`);
-    } else if (!baselineOnly && cfg.overrideQualityGuard) {
+    } else if (!baselineOnly && cfg.overrideQualityGuard && verdict.scrapedRows >= verdict.floor) {
       console.warn(`OVERRIDE_QUALITY_GUARD set — proceeding despite: ${why}`);
     } else {
       throw new Error(`Safety guard blocked production sync: ${why}. results.csv and the dashboard were NOT updated.`);
