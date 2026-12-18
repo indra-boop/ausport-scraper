@@ -24,8 +24,10 @@ axios.get = async (url) => {
   if (failure === 'timeout') {
     throw Object.assign(new Error('timeout of 30000ms exceeded'), { code: 'ECONNABORTED' });
   }
-  if (!pages[key]) throw new Error(`E2E: no page mapped for ${key}`);
-  return { status: 200, data: fs.readFileSync(pages[key], 'utf8'), headers: {} };
+  const mapped = pages[key];
+  const file = Array.isArray(mapped) ? (mapped.length > 1 ? mapped.shift() : mapped[0]) : mapped;
+  if (!file) throw new Error(`E2E: no page mapped for ${key}`);
+  return { status: 200, data: fs.readFileSync(file, 'utf8'), headers: {} };
 };
 axios.post = async (url, body) => {
   fs.appendFileSync(process.env.E2E_POST_LOG, JSON.stringify({ url, body }) + '\n');

@@ -45,6 +45,32 @@ async function main() {
     }
   }
 
+  // A source can return a valid HTTP 200 page with missing channel badges.
+  // Retry only the affected day once, before reconciliation or LKG carry.
+  // Never weaken the production coverage gate or copy channels across events.
+  const coverageOf = (page) => {
+    const regular = page.rows.filter((r) => r.day !== 'hot');
+    const filled = regular.filter((r) => String(r.channels || '').trim()).length;
+    return { total: regular.length, filled, ratio: regular.length ? filled / regular.length : 1 };
+  };
+  for (let i = 0; i < pages.length; i++) {
+    const first = pages[i];
+    const firstCoverage = coverageOf(first);
+    console.log(`Channel coverage ${first.day} ${first.date}: ${firstCoverage.filled}/${firstCoverage.total}`);
+    if (first.error || !firstCoverage.total || firstCoverage.ratio >= guard.THRESHOLDS.channelCoverageBlock) continue;
+    console.warn(`Low channel coverage on ${first.day}; retrying once in 2 seconds`);
+    await sleep(2_000);
+    const retry = await collectDay(first.day);
+    const secondCoverage = coverageOf(retry);
+    console.log(`Channel coverage retry ${first.day} ${retry.date}: ${secondCoverage.filled}/${secondCoverage.total}`);
+    // Do not trade a fuller event list for coverage, accept an unexpected date,
+    // or select a response with a detected structural regression.
+    if (!retry.error && !retry.drift.length && retry.date === first.date &&
+        secondCoverage.total >= firstCoverage.total && secondCoverage.ratio > firstCoverage.ratio) {
+      pages[i] = retry;
+    }
+  }
+
   // 2) Featured rows: dedupe across the 7 pages and merge into listings by event id.
   const featured = reconcileFeaturedRows(pages.flatMap((p) => p.rows));
   console.log(`Featured events: ${featured.merged} merged into listings, ${featured.kept} featured-only kept`);
