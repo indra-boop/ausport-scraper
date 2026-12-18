@@ -235,3 +235,19 @@ const base = run(scenario());
 }
 
 console.log('test-main-guards.js: all assertions passed');
+
+// A successful HTTP response may temporarily omit channel badges. A fresh
+// second response restores coverage without disabling the guard or carrying LKG.
+{
+  const scn = scenario();
+  const bad = path.join(scn.dir, 'tue-missing-channels.html');
+  fs.writeFileSync(bad, read(fx('page-tue-2026-12-08.html'))
+    .replace(/<span class="schedule-station stationImg">[^<]*<\/span>/g, ''));
+  scn.map.tue = [bad, fx('page-tue-2026-12-08.html')];
+  const recovered = run(scn);
+  assert.equal(recovered.status, 0, recovered.out);
+  assert.match(recovered.out, /Low channel coverage on tue; retrying once/);
+  assert.equal(gate(recovered, 'channel_coverage').status, 'GO');
+  assert.deepEqual(recovered.posts, base.posts);
+  assert.equal(recovered.csv, base.csv);
+}
