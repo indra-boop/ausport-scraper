@@ -72,7 +72,7 @@ async function main() {
   }
 
   // 2) Featured rows: dedupe across the 7 pages and merge into listings by event id.
-  const featured = reconcileFeaturedRows(pages.flatMap((p) => p.rows));
+  const featured = reconcileFeaturedRows(pages.flatMap((p) => p.rows), require('./reference/reviewed-sessions.json'));
   console.log(`Featured events: ${featured.merged} merged into listings, ${featured.kept} featured-only kept`);
   const featuredConflicts = featured.conflicts.map((c) => `featured/listing time mismatch: ${c}`);
   for (const c of featuredConflicts) console.warn(`  ${c}`);
@@ -172,6 +172,7 @@ async function main() {
     at: nowIso,
     dates: plan.dates,
     gates: gates.gates,
+    reviewedSessions: featured.reviewedSessions,
     warnings,
     quarantined: quarantined.map((q) => ({
       date: q.date || q.row.tanggal_wita, issues: q.issues, reason: q.reason,
@@ -253,6 +254,7 @@ function writeQualityReport(report) {
     '| Day | Date | Status | Fresh | Previous | Published |', '|---|---|---|---:|---:|---:|',
     ...report.dates.map((d) => `| ${d.day} | ${d.date} | ${d.status}${d.lkg ? ' (LKG)' : ''} | ${d.fresh} | ${d.previous} | ${d.published} |`),
     '',
+    ...report.reviewedSessions.map((note) => `- Reviewed session: ${note}`),
     ...report.warnings.map((w) => `- ${w}`),
     ...report.quarantined.map((q) => `- QUARANTINE ${q.event}: ${q.issues.join(',')} (${q.reason})`),
     ''
