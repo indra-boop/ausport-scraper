@@ -219,7 +219,8 @@ function parseHotEvents($) {
  * (e.g. a fight shown only in the featured block) are kept, once.
  * @returns {{rows: object[], merged: number, kept: number, conflicts: string[]}}
  */
-function reconcileFeaturedRows(rows) {
+function reconcileFeaturedRows(rows, sessions = []) {
+  const reviewedSessions = [];
   const regularById = new Map();
   for (const r of rows) {
     if (r.day === 'hot') continue;
@@ -243,7 +244,18 @@ function reconcileFeaturedRows(rows) {
     if (match) {
       merged++;
       if (match.time_wita !== r.time_wita || match.tanggal_wita !== r.tanggal_wita) {
-        conflicts.push(`${id} listing ${match.tanggal_wita} ${match.time_wita} vs featured ${r.tanggal_wita} ${r.time_wita}`);
+        const detail = `${id} listing ${match.tanggal_wita} ${match.time_wita} vs featured ${r.tanggal_wita} ${r.time_wita}`;
+        // A team tie may have separate not-before times. Match only the reviewed
+        // order, edition, teams and exact source ID. Never rewrite a clock.
+        const session = sessions.find((s) =>
+          s.event_id === id && s.sport === match.sport && s.competition === match.competition &&
+          s.home === match.home && s.away === match.away &&
+          s.day_wita === match.tanggal_wita && s.day_wita === r.tanggal_wita &&
+          s.first_wita === match.time_wita && s.second_wita === r.time_wita &&
+          (!r.sport || r.sport === s.sport) &&
+          (!r.away || (r.home === s.home && r.away === s.away)));
+        if (session) reviewedSessions.push(detail + ' (session order only) ' + session.source);
+        else conflicts.push(detail);
       }
       match.channels = uniqueChannels(
         splitChannels(match.channels).concat(splitChannels(r.channels))
@@ -253,7 +265,7 @@ function reconcileFeaturedRows(rows) {
     kept++;
     out.push(r);
   }
-  return { rows: out, merged, kept, conflicts };
+  return { rows: out, merged, kept, conflicts, reviewedSessions };
 }
 
 function parseDayHtml(html, pathSuffix) {

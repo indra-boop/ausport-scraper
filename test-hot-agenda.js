@@ -107,3 +107,22 @@ assert.equal(eventIdFromUrl('https://ausportguide.com/event/live-x/1633823'), '1
 assert.equal(eventIdFromUrl(''), '');
 
 console.log('test-hot-agenda.js: all assertions passed');
+
+// Reviewed session windows must never suppress a new timing, team or date conflict.
+{
+  const sessions = require('./reference/reviewed-sessions.json');
+  const first = { day: 'sun', event_id: '1716028', sport: 'Tennis', competition: 'United Cup',
+    home: 'Australia', away: 'Great Britain', tanggal_wita: '03/01/27', time_wita: '2:30PM', channels: 'A' };
+  const next = { ...first, day: 'hot', time_wita: '4:00PM', channels: 'B' };
+  const check = (a, b) => reconcileFeaturedRows([{ ...a }, { ...b }], sessions);
+  const reviewed = check(first, next);
+  assert.equal(reviewed.conflicts.length, 0);
+  assert.equal(reviewed.reviewedSessions.length, 1);
+  assert.equal(reviewed.rows.length, 1);
+  assert.equal(reviewed.rows[0].time_wita, first.time_wita);
+  assert.equal(reconcileFeaturedRows([{ ...first }, { ...next }]).conflicts.length, 1);
+  for (const change of [{ time_wita: '4:01PM' }, { tanggal_wita: '04/01/27' }, { away: 'Other' },
+    { sport: 'Soccer' }]) assert.equal(check(first, { ...next, ...change }).conflicts.length, 1);
+  for (const change of [{ home: 'Other' }, { competition: 'Other' }, { event_id: '42' },
+    { tanggal_wita: '03/01/28' }]) assert.equal(check({ ...first, ...change }, { ...next, ...change }).conflicts.length, 1);
+}
