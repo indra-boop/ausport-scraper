@@ -1,12 +1,6 @@
 {
   "runs": [
     {
-      "at": "2026-11-22T03:59:34.857Z",
-      "scrapedRows": 312,
-      "publishedRows": 457,
-      "failedDays": 0
-    },
-    {
       "at": "2026-11-24T07:33:26.710Z",
       "scrapedRows": 294,
       "publishedRows": 257,
@@ -178,6 +172,12 @@
       "at": "2026-12-28T03:52:33.473Z",
       "scrapedRows": 267,
       "publishedRows": 257,
+      "failedDays": 0
+    },
+    {
+      "at": "2026-12-29T05:15:49.398Z",
+      "scrapedRows": 287,
+      "publishedRows": 280,
       "failedDays": 0
     }
   ]
